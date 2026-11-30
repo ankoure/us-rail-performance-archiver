@@ -556,3 +556,9 @@ variable "cost_anomaly_threshold_usd" {
   default     = "10"
   description = "Minimum dollar impact for a Cost Anomaly Detection alert to fire, so small noise doesn't page."
 }
+
+variable "dashboard_api_instance_id" {
+  type        = string
+  default     = null
+  description = "Instance ID (i-...) of the shared dashboard-api EC2 box (not managed by this terraform). When set, the instance and its attached EBS volumes are tagged project=rail-archiver (+ cost_shared_with=gtfs-rt-rater) so their cost shows up in the project budget/anomaly monitor. Must be in var.region. Null = skip."
+}
