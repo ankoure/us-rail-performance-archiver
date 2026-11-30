@@ -113,7 +113,9 @@ resource "aws_scheduler_schedule" "rollup" {
       # On-demand, NOT FARGATE_SPOT: the rollup reads the day from S3 object by
       # object (~2.5h) and EventBridge fires once daily with no retry, so a Spot
       # reclaim mid-run would silently drop that day. On-demand for ~2.5h/day is
-      # a few $/mo — cheap insurance for a job that must complete.
+      # a few $/mo — cheap insurance for a job that must complete. (When
+      # stage_schedule_enabled, this schedule is off and the state machine runs
+      # rollup on Spot with an on-demand fallback -- stage_orchestration.tf.)
       launch_type = "FARGATE"
 
       # Same networking the run-task SG comment assumes: default public subnets,
