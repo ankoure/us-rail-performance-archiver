@@ -215,8 +215,9 @@ resource "aws_scheduler_schedule" "heavy_stage" {
       task_definition_arn = aws_ecs_task_definition.heavy_stage[each.key].arn
       task_count          = 1
       tags                = { trigger = "scheduled" }
-      # On-demand, not Spot -- same reasoning as every other task that
-      # processes a day's data end-to-end and must complete.
+      # On-demand, not Spot: EventBridge has no retry, so a reclaim would lose
+      # the day. heavy_rollup/heavy_gold run through the state machine instead,
+      # on Spot with an on-demand fallback (stage_orchestration.tf).
       launch_type = "FARGATE"
 
       network_configuration {

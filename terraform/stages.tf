@@ -265,10 +265,10 @@ resource "aws_scheduler_schedule" "stage" {
       task_definition_arn = aws_ecs_task_definition.stage[each.key].arn
       task_count          = 1
       tags                = { trigger = "scheduled" }
-      # On-demand FARGATE, not Spot: same reasoning as the main rollup and the
-      # heavy_stages.tf tasks -- these process a day's data and must complete.
-      # The archive stage especially: a Spot reclaim mid-run means landing
-      # days that never reach cold.
+      # On-demand FARGATE, not Spot: EventBridge fires once with no retry, so a
+      # reclaim mid-run would lose the day. Only gtfs is scheduled here now; the
+      # state-machine stages (snapshot/archive/gold/prune) run on Spot with an
+      # on-demand fallback instead -- see stage_orchestration.tf.
       launch_type = "FARGATE"
 
       network_configuration {
