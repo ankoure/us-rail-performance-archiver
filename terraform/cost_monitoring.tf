@@ -4,9 +4,11 @@
 # as a cost allocation tag and filters Budgets/Anomaly Detection by it, so
 # alerts reflect this project's spend rather than the whole (shared) account.
 #
-# Known gap: the second EC2 box (dashboard-api, shared with the unrelated
-# gtfs-rt-rater project) is not managed by this terraform and isn't tagged,
-# so its cost won't show up under the project filter below.
+# The second EC2 box (dashboard-api, shared with the unrelated gtfs-rt-rater
+# project) isn't managed by this terraform, so default_tags don't reach it.
+# dashboard_api_box_tags.tf tags it (and its EBS volumes) directly when
+# var.dashboard_api_instance_id is set — without that, its cost is missing
+# from the project filter below.
 
 resource "aws_ce_cost_allocation_tag" "project" {
   tag_key = "project"
