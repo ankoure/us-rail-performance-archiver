@@ -231,7 +231,7 @@ resource "aws_ecs_task_definition" "rollup" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64" # image is amd64 (multi-arch is a step-4 concern)
+    cpu_architecture        = "ARM64" # Graviton; image is multi-arch (dockerfile cross-compiles rail-decoder)
   }
 
   ephemeral_storage {

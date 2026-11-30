@@ -96,7 +96,7 @@ resource "aws_ecs_task_definition" "backfill_compact_trip_updates" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64" # image is amd64, same as the rollup task
+    cpu_architecture        = "ARM64" # Graviton; image is multi-arch (dockerfile cross-compiles rail-decoder)
   }
 
   container_definitions = jsonencode([

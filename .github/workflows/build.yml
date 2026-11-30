@@ -49,8 +49,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # arm64 is built under emulation so the same manifest serves the amd64
-      # Fargate rollup task and the arm64 (t4g) poller box.
+      # Multi-arch manifest. Fargate tasks and the t4g poller boxes all run
+      # arm64; amd64 is kept so the image still runs on x86 hosts. The Rust
+      # extension is cross-compiled on the runner (see dockerfile), so QEMU
+      # only runs the cheap apt/uv steps of the arm64 build.
       - uses: docker/setup-qemu-action@v3
 
       - uses: docker/setup-buildx-action@v3
