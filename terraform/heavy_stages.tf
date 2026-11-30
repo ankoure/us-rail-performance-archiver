@@ -131,7 +131,7 @@ resource "aws_ecs_task_definition" "heavy_stage" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64" # Graviton; image is multi-arch (dockerfile cross-compiles rail-decoder)
   }
 
   # No explicit ephemeral_storage block -- Fargate's unconfigured 20 GiB

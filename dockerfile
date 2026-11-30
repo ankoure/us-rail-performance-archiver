@@ -2,24 +2,40 @@
 
 # Compile the rail-decoder PyO3 extension in its own stage, scoped to
 # rail-decoder/ only, so unrelated repo changes don't bust its cache.
-FROM ghcr.io/astral-sh/uv:bookworm-slim AS rust-builder
+#
+# This stage runs on the BUILD platform and cross-compiles for TARGETARCH
+# (zig as the linker, maturin's bundled CPython sysconfig standing in for a
+# target interpreter), so the arm64 wheel is built natively instead of under
+# QEMU emulation, which is an order of magnitude slower for arrow. The output
+# is a manylinux_2_17 wheel, which installs on the bookworm builder below.
+# build-essential is still needed: cargo links build.rs and proc-macros for
+# the host with the system cc; zig only links the target artifact.
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:bookworm-slim AS rust-builder
 ARG TARGETARCH
 WORKDIR /build
-COPY rail-decoder/ rail-decoder/
-RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=cache,target=/root/.rustup \
-    --mount=type=cache,target=/root/.cargo \
-    --mount=type=cache,target=/build/rail-decoder/target \
-    mkdir -p /tmp/wheels && \
-    if [ "$TARGETARCH" = "amd64" ]; then \
-    apt-get update && \
+RUN apt-get update && \
     apt-get install -y --no-install-recommends curl build-essential ca-certificates protobuf-compiler && \
-    rm -rf /var/lib/apt/lists/* && \
+    rm -rf /var/lib/apt/lists/*
+COPY rail-decoder/ rail-decoder/
+# sharing=locked: buildx builds amd64 and arm64 in parallel, and both would
+# otherwise race to bootstrap rustup into the same cache mounts.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=cache,target=/root/.rustup,sharing=locked \
+    --mount=type=cache,target=/root/.cargo,sharing=locked \
+    --mount=type=cache,target=/build/rail-decoder/target,sharing=locked \
+    case "$TARGETARCH" in \
+    amd64) RUST_TARGET=x86_64-unknown-linux-gnu ;; \
+    arm64) RUST_TARGET=aarch64-unknown-linux-gnu ;; \
+    *) echo "unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac && \
     ( [ -x /root/.cargo/bin/cargo ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal ) && \
     . "$HOME/.cargo/env" && \
     rustup default stable && \
-    (cd rail-decoder && uvx --python 3.13 maturin build --release --out /tmp/wheels) ; \
-    fi
+    rustup target add "$RUST_TARGET" && \
+    mkdir -p /tmp/wheels && \
+    cd rail-decoder && \
+    uvx --python 3.13 --from 'maturin[zig]' maturin build --release \
+    --target "$RUST_TARGET" --zig --interpreter python3.13 --out /tmp/wheels
 
 # First, build the application in the `/app` directory
 FROM ghcr.io/astral-sh/uv:bookworm-slim AS builder
@@ -46,12 +62,9 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-ARG TARGETARCH
 COPY --from=rust-builder /tmp/wheels /tmp/wheels
 RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ "$TARGETARCH" = "amd64" ]; then \
-    uv pip install /tmp/wheels/*.whl ; \
-    fi
+    uv pip install /tmp/wheels/*.whl
 
 # Then, use a final image without uv
 FROM debian:bookworm-slim
