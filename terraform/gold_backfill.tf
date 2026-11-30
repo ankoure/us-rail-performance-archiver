@@ -102,7 +102,7 @@ resource "aws_ecs_task_definition" "gold_backfill" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64" # image is amd64, same as the rollup task
+    cpu_architecture        = "X86_64" # ARM64-capable (multi-arch image); not yet migrated, see #137
   }
 
   container_definitions = jsonencode([

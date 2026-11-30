@@ -3,23 +3,23 @@
 # Compile the rail-decoder PyO3 extension in its own stage, scoped to
 # rail-decoder/ only, so unrelated repo changes don't bust its cache.
 FROM ghcr.io/astral-sh/uv:bookworm-slim AS rust-builder
-ARG TARGETARCH
 WORKDIR /build
 COPY rail-decoder/ rail-decoder/
+# Built for every TARGETARCH (amd64 for the Fargate tasks, arm64 for the t4g
+# poller boxes and Graviton Fargate). build.yml builds each platform on a
+# native runner, so this is a real compile there, not QEMU emulation.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=cache,target=/root/.rustup \
     --mount=type=cache,target=/root/.cargo \
     --mount=type=cache,target=/build/rail-decoder/target \
-    mkdir -p /tmp/wheels && \
-    if [ "$TARGETARCH" = "amd64" ]; then \
     apt-get update && \
     apt-get install -y --no-install-recommends curl build-essential ca-certificates protobuf-compiler && \
     rm -rf /var/lib/apt/lists/* && \
     ( [ -x /root/.cargo/bin/cargo ] || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal ) && \
     . "$HOME/.cargo/env" && \
     rustup default stable && \
-    (cd rail-decoder && uvx --python 3.13 maturin build --release --out /tmp/wheels) ; \
-    fi
+    mkdir -p /tmp/wheels && \
+    (cd rail-decoder && uvx --python 3.13 maturin build --release --out /tmp/wheels)
 
 # First, build the application in the `/app` directory
 FROM ghcr.io/astral-sh/uv:bookworm-slim AS builder
@@ -46,12 +46,9 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked
 
-ARG TARGETARCH
 COPY --from=rust-builder /tmp/wheels /tmp/wheels
 RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ "$TARGETARCH" = "amd64" ]; then \
-    uv pip install /tmp/wheels/*.whl ; \
-    fi
+    uv pip install /tmp/wheels/*.whl
 
 # Then, use a final image without uv
 FROM debian:bookworm-slim

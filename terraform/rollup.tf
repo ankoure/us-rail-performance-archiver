@@ -231,7 +231,7 @@ resource "aws_ecs_task_definition" "rollup" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64" # image is amd64 (multi-arch is a step-4 concern)
+    cpu_architecture        = "X86_64" # ARM64-capable; flip last, after comparing duration/cost (#137)
   }
 
   ephemeral_storage {

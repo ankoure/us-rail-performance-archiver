@@ -45,7 +45,7 @@ resource "aws_ecs_task_definition" "cert_check" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64" # image is amd64, same as the rollup task
+    cpu_architecture        = "ARM64" # Graviton, ~20% cheaper; image is multi-arch (#137)
   }
 
   container_definitions = jsonencode([
